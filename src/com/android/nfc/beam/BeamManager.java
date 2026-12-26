@@ -39,7 +39,7 @@ public class BeamManager implements Handler.Callback {
     private static final boolean DBG = false;
 
     private static final String ACTION_ALLOWLIST_DEVICE =
-            "android.btopp.intent.action.WHITELIST_DEVICE";
+            "android.btopp.intent.action.ACCEPTLIST_DEVICE";
     public static final int MSG_BEAM_COMPLETE = 0;
 
     private final Object mLock;

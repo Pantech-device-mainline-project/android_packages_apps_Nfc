@@ -106,7 +106,7 @@ public class BeamTransferManager implements Handler.Callback,
     static final String BEAM_NOTIFICATION_CHANNEL = "beam_notification_channel";
 
     static final String ACTION_ALLOWLIST_DEVICE =
-            "android.btopp.intent.action.WHITELIST_DEVICE";
+            "android.btopp.intent.action.ACCEPTLIST_DEVICE";
 
     static final String ACTION_STOP_BLUETOOTH_TRANSFER =
             "android.btopp.intent.action.STOP_HANDOVER_TRANSFER";
