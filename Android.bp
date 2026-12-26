@@ -10,24 +10,6 @@ genrule {
     out: ["com/android/nfc/NfcStatsLog.java"],
 }
 
-// NXP Configuration, for the PN544 with external/libnfc-nxp
-android_app {
-    name: "Nfc",
-    srcs: [
-        "src/**/*.java",
-        "nxp/**/*.java",
-        ":statslog-Nfc-java-gen",
-    ],
-    platform_apis: true,
-    certificate: "platform",
-    required: ["libnfc_jni"],
-    overrides: ["NfcNci"],
-    static_libs: ["androidx.appcompat_appcompat"],
-    optimize: {
-        enabled: false,
-    },
-}
-
 // NCI Configuration
 android_app {
     name: "NfcNci",
