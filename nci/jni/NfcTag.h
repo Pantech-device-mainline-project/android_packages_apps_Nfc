@@ -442,6 +442,9 @@ class NfcTag {
                                                      // types ( RF Protocol)
                                                      // received from
                                                      // RF_DISC_NTF
+  uint8_t mTechModesDiscData[MAX_NUM_TECHNOLOGY];  // array of RF technology
+                                                   // and modes received from
+                                                   // RF_DISC_NTF
   int mNumDiscNtf;
   int mNumDiscTechList;
   int mTechListTail;  // Index of Last added entry in mTechList

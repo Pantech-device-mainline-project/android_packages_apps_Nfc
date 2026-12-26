@@ -447,6 +447,7 @@ void NfcTag::discoverTechnologies(tNFA_DISC_RESULT& discoveryData) {
   }
   mTechHandlesDiscData[index] = discovery_ntf.rf_disc_id;
   mTechLibNfcTypesDiscData[index] = discovery_ntf.protocol;
+  mTechModesDiscData[index] = discovery_ntf.rf_tech_param.mode;
   if (mNumDiscTechList < MAX_NUM_TECHNOLOGY) {
     mNumDiscTechList++;
   }
@@ -1044,20 +1045,21 @@ void NfcTag::selectP2p() {
   static const char fn[] = "NfcTag::selectP2p";
   uint8_t rfDiscoveryId = 0;
 
-  for (int i = 0; i < mNumTechList; i++) {
+  // The peers come from RF_DISCOVER_NTF, so look at the discovery data
+  for (int i = 0; i < mNumDiscTechList; i++) {
     // if remote device does not support P2P, just skip it
-    if (mTechLibNfcTypes[i] != NFA_PROTOCOL_NFC_DEP) continue;
+    if (mTechLibNfcTypesDiscData[i] != NFA_PROTOCOL_NFC_DEP) continue;
 
     // if remote device supports tech F;
     // tech F is preferred because it is faster than tech A
-    if ((mTechParams[i].mode == NFC_DISCOVERY_TYPE_POLL_F) ||
-        (mTechParams[i].mode == NFC_DISCOVERY_TYPE_POLL_F_ACTIVE)) {
-      rfDiscoveryId = mTechHandles[i];
+    if ((mTechModesDiscData[i] == NFC_DISCOVERY_TYPE_POLL_F) ||
+        (mTechModesDiscData[i] == NFC_DISCOVERY_TYPE_POLL_F_ACTIVE)) {
+      rfDiscoveryId = mTechHandlesDiscData[i];
       break;  // no need to search further
-    } else if ((mTechParams[i].mode == NFC_DISCOVERY_TYPE_POLL_A) ||
-               (mTechParams[i].mode == NFC_DISCOVERY_TYPE_POLL_A_ACTIVE)) {
+    } else if ((mTechModesDiscData[i] == NFC_DISCOVERY_TYPE_POLL_A) ||
+               (mTechModesDiscData[i] == NFC_DISCOVERY_TYPE_POLL_A_ACTIVE)) {
       // only choose tech A if tech F is unavailable
-      if (rfDiscoveryId == 0) rfDiscoveryId = mTechHandles[i];
+      if (rfDiscoveryId == 0) rfDiscoveryId = mTechHandlesDiscData[i];
     }
   }
 
