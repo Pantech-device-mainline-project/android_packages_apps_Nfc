@@ -18,6 +18,7 @@ package com.android.nfc.beam;
 
 import com.android.nfc.R;
 
+import android.app.DownloadManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -38,14 +39,9 @@ import android.os.UserHandle;
 import android.util.Log;
 
 import java.io.File;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Date;
 import java.util.HashMap;
-import java.util.Locale;
-
-import androidx.core.content.FileProvider;
 
 /**
  * A BeamTransferManager object represents a set of files
@@ -100,8 +96,6 @@ public class BeamTransferManager implements Handler.Callback,
     // The amount of time to wait for a new transfer
     // once the current one completes.
     static final int WAIT_FOR_NEXT_TRANSFER_MS = 4000;
-
-    static final String BEAM_DIR = "beam";
 
     static final String BEAM_NOTIFICATION_CHANNEL = "beam_notification_channel";
 
@@ -388,51 +382,24 @@ public class BeamTransferManager implements Handler.Callback,
     }
 
     void processFiles() {
-        // Check the amount of files we received in this transfer;
-        // If more than one, create a separate directory for it.
-        String extRoot = Environment.getExternalStorageDirectory().getPath();
-        File beamPath = new File(extRoot + "/" + BEAM_DIR);
-
-        if (!checkMediaStorage(beamPath) || mUris.size() == 0) {
-            Log.e(TAG, "Media storage not valid or no uris received.");
+        if (mUris.size() == 0) {
+            Log.e(TAG, "No uris received.");
             updateStateAndNotification(STATE_FAILED);
             return;
         }
 
-        if (mUris.size() > 1) {
-            beamPath = generateMultiplePath(extRoot + "/" + BEAM_DIR + "/");
-            if (!beamPath.isDirectory() && !beamPath.mkdir()) {
-                Log.e(TAG, "Failed to create multiple path " + beamPath.toString());
-                updateStateAndNotification(STATE_FAILED);
-                return;
-            }
-        }
-
+        // Bluetooth owns the files it stores in the downloads, and reports only
+        // their names: leave them there.
+        File downloads = Environment.getExternalStoragePublicDirectory(
+                Environment.DIRECTORY_DOWNLOADS);
         for (int i = 0; i < mUris.size(); i++) {
-            Uri uri = mUris.get(i);
-            String mimeType = mTransferMimeTypes.get(i);
-
-            File srcFile = new File(uri.getPath());
-
-            File dstFile = generateUniqueDestination(beamPath.getAbsolutePath(),
-                    uri.getLastPathSegment());
-            Log.d(TAG, "Renaming from " + srcFile);
-            if (!srcFile.renameTo(dstFile)) {
-                if (DBG) Log.d(TAG, "Failed to rename from " + srcFile + " to " + dstFile);
-                srcFile.delete();
-                return;
-            } else {
-                mPaths.add(dstFile.getAbsolutePath());
-                mMimeTypes.put(dstFile.getAbsolutePath(), mimeType);
-                if (DBG) Log.d(TAG, "Did successful rename from " + srcFile + " to " + dstFile);
-            }
+            String path = new File(downloads, mUris.get(i).getLastPathSegment()).getPath();
+            mPaths.add(path);
+            mMimeTypes.put(path, mTransferMimeTypes.get(i));
         }
 
-        // We can either add files to the media provider, or provide an ACTION_VIEW
-        // intent to the file directly. We base this decision on the mime type
-        // of the first file; if it's media the platform can deal with,
-        // use the media provider, if it's something else, just launch an ACTION_VIEW
-        // on the file.
+        // The media provider lets us view media; anything else is left to the
+        // downloads app. Base this on the mime type of the first file.
         String mimeType = mMimeTypes.get(mPaths.get(0));
         if (mimeType.startsWith("image/") || mimeType.startsWith("video/") ||
                 mimeType.startsWith("audio/")) {
@@ -479,16 +446,17 @@ public class BeamTransferManager implements Handler.Callback,
     Intent buildViewIntent() {
         if (mPaths.size() == 0) return null;
 
-        Intent viewIntent = new Intent(Intent.ACTION_VIEW);
-
         String filePath = mPaths.get(0);
         Uri mediaUri = mMediaUris.get(filePath);
-        Uri uri =  mediaUri != null ? mediaUri :
-            FileProvider.getUriForFile(mContext, "com.google.android.nfc.fileprovider",
-                    new File(filePath));
-        viewIntent.setDataAndTypeAndNormalize(uri, mMimeTypes.get(filePath));
+        if (mediaUri == null) {
+            return new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)
+                    .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        }
+
+        Intent viewIntent = new Intent(Intent.ACTION_VIEW);
+        viewIntent.setDataAndTypeAndNormalize(mediaUri, mMimeTypes.get(filePath));
         viewIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK |
-                Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                Intent.FLAG_GRANT_READ_URI_PERMISSION);
         return viewIntent;
     }
 
@@ -502,55 +470,5 @@ public class BeamTransferManager implements Handler.Callback,
                 PendingIntent.FLAG_ONE_SHOT | PendingIntent.FLAG_IMMUTABLE);
 
         return pi;
-    }
-
-    static boolean checkMediaStorage(File path) {
-        if (Environment.getExternalStorageState().equals(Environment.MEDIA_MOUNTED)) {
-            if (!path.isDirectory() && !path.mkdir()) {
-                Log.e(TAG, "Not dir or not mkdir " + path.getAbsolutePath());
-                return false;
-            }
-            return true;
-        } else {
-            Log.e(TAG, "External storage not mounted, can't store file.");
-            return false;
-        }
-    }
-
-    static File generateUniqueDestination(String path, String fileName) {
-        int dotIndex = fileName.lastIndexOf(".");
-        String extension = null;
-        String fileNameWithoutExtension = null;
-        if (dotIndex < 0) {
-            extension = "";
-            fileNameWithoutExtension = fileName;
-        } else {
-            extension = fileName.substring(dotIndex);
-            fileNameWithoutExtension = fileName.substring(0, dotIndex);
-        }
-        File dstFile = new File(path + File.separator + fileName);
-        int count = 0;
-        while (dstFile.exists()) {
-            dstFile = new File(path + File.separator + fileNameWithoutExtension + "-" +
-                    Integer.toString(count) + extension);
-            count++;
-        }
-        return dstFile;
-    }
-
-    static File generateMultiplePath(String beamRoot) {
-        // Generate a unique directory with the date
-        String format = "yyyy-MM-dd";
-        SimpleDateFormat sdf = new SimpleDateFormat(format, Locale.US);
-        String newPath = beamRoot + "beam-" + sdf.format(new Date());
-        File newFile = new File(newPath);
-        int count = 0;
-        while (newFile.exists()) {
-            newPath = beamRoot + "beam-" + sdf.format(new Date()) + "-" +
-                    Integer.toString(count);
-            newFile = new File(newPath);
-            count++;
-        }
-        return newFile;
     }
 }

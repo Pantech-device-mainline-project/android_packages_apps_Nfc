@@ -139,7 +139,7 @@ public class BeamStatusReceiver extends BroadcastReceiver {
                 String mimeType = intent.getStringExtra(EXTRA_TRANSFER_MIMETYPE);
                 Uri uri = Uri.parse(uriString);
                 if (uri != null && uri.getScheme() == null) {
-                    uri = Uri.fromFile(new File(uri.getPath()));
+                    uri = Uri.fromFile(new File(uriString));
                 }
                 mTransferManager.finishTransfer(true, uri, mimeType);
             } else {
